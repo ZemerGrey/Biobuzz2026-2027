@@ -27,7 +27,7 @@ public class ArmController {
     public DcMotorEx rollerDcMotor;
     public DcMotorEx mainIntakeDcMotor;
     public DcMotorEx flywheelDcMotor;
-    Servo yawServo;
+
     Servo hoodServo;
     CRServo advancementServo;
     //Endregion
@@ -62,24 +62,17 @@ public class ArmController {
     double ADVANCEMENT_SERVO_OUTTAKE = -1;
     double ADVANCEMENT_SERVO_OFF = 0;
     //endregion
-
-    //Yaw Servo Angles
-    double YAW_SERVO_ANGLE;
-    double YAW_SERVO_NEEDED_ANGLE; //the Servo angle to point towards the bucket
-    //endregion
-
     //Hood servo Angles
     double HOOD_SERVO_ANGLE;
     double HOOD_SERVO_NEEDED_ANGLE; //the Servo angle to from the needed shooting trajectory
 
 
     public void init(HardwareMap hardwareMap){
-        rollerDcMotor = hardwareMap.get(DcMotorEx.class, "rollerDcMotor");
-        mainIntakeDcMotor = hardwareMap.get(DcMotorEx.class, "mainIntakeDcMotor");
-        flywheelDcMotor = hardwareMap.get(DcMotorEx.class, "flywheelDcMotor");
+        //rollerDcMotor = hardwareMap.get(DcMotorEx.class, "roller");
+        mainIntakeDcMotor = hardwareMap.get(DcMotorEx.class, "mainIntake");
+        flywheelDcMotor = hardwareMap.get(DcMotorEx.class, "flywheel");
 
-        yawServo = hardwareMap.get(Servo.class, "yawServo");
-        hoodServo = hardwareMap.get(Servo.class, "hoodServo");
+        hoodServo = hardwareMap.get(Servo.class, "hood");
 
         advancementServo = hardwareMap.get(CRServo.class, "advancementServo");
 
@@ -99,23 +92,22 @@ public class ArmController {
         //switch case that takes
         switch (armState){
             case Intake:
-                DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_INTAKE;
+                //DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_INTAKE;
                 DC_MAIN_INTAKE_POWER = DC_MAIN_INTAKE_INTAKE;
                 DC_FLYWHEEL_POWER = DC_FLYWHEEL_OFF;
                 ADVANCEMENT_SERVO_POWER = ADVANCEMENT_SERVO_OFF;
                 break;
             case Outtake:
-                DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_OUTTAKE;
+                //DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_OUTTAKE;
                 DC_MAIN_INTAKE_POWER = DC_MAIN_INTAKE_OUTTAKE;
                 DC_FLYWHEEL_POWER = DC_FLYWHEEL_OFF;
                 ADVANCEMENT_SERVO_POWER = ADVANCEMENT_SERVO_OUTTAKE;
                 break;
             case Shooting:
-                DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_OFF;
+                //DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_OFF;
                 DC_MAIN_INTAKE_POWER = DC_MAIN_INTAKE_INTAKE;
                 if (BALL_SIZE) { DC_FLYWHEEL_POWER = DC_FLYWHEEL_BIG_BALL; }
                 else{ DC_FLYWHEEL_POWER = DC_FLYWHEEL_SMALL_BALL; }
-                YAW_SERVO_ANGLE = YAW_SERVO_NEEDED_ANGLE;
                 HOOD_SERVO_ANGLE = HOOD_SERVO_NEEDED_ANGLE;
                 break;
 
@@ -127,7 +119,6 @@ public class ArmController {
 
         advancementServo.setPower(ADVANCEMENT_SERVO_POWER);
 
-        yawServo.setPosition(YAW_SERVO_ANGLE);
         hoodServo.setPosition(HOOD_SERVO_ANGLE);
     }
 }
