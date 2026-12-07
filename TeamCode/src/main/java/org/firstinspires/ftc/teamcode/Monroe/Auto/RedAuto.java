@@ -26,11 +26,13 @@ public class RedAuto extends OpMode {
     private final Pose parkRed = p.of(0,107,0);
     private final Pose startBackRed = p.of(60,8,90);
     private final Pose startFrontRed = p.of(60,132,270);
+    private final Pose startBackBlue = p.of(85,8,90);
+    private final Pose startFrontBlue = p.of(85,132,270)
 
 
     //Paths
     private Path park() {
-        return line(startPose, parkRed).linear(startPose,parkRed);
+        return line(startFrontRed, parkRed).linear(startFrontRed,parkRed);
     }
 
     @Override
