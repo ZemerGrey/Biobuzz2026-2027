@@ -12,7 +12,9 @@ public class Drive extends OpMode {
 
     ArmController armController;
 
-    double drivingPower = 0.8;
+    ArmController.ArmState armState;
+
+    public double drivingPower = 0.8;
     double forwardPower;
     double lateralPower;
     double turnPower;
@@ -33,10 +35,30 @@ public class Drive extends OpMode {
         turnPower = -gamepad1.right_stick_x * drivingPower;
 
         //Actions
+        if (gamepad1.a) {
+            armState = ArmController.ArmState.Intake;
+        }
+        if (gamepad1.b) {
+            armState = ArmController.ArmState.Outtake;
+        }
+        if (gamepad1.right_trigger_pressed) {
+            armState = ArmController.ArmState.Shooting;
+        }
+        if (gamepad1.left_bumper) {
+            drivingPower = 0.5;
+        }
+        else {
+            drivingPower = 0.8;
+        }
 
-
-
+        armController.updateArm(armState, 0.5); //servo angle is placeholder
         follower.manual(forwardPower, lateralPower, turnPower);
         follower.update();
+
+        telemetry.addData("X", follower.pose().x());
+        telemetry.addData("Y", follower.pose().y());
+        telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
+        telemetry.addData("arm state", armState);
+        telemetry.update();
     }
 }

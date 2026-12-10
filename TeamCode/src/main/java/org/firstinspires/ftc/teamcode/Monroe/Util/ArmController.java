@@ -88,7 +88,7 @@ public class ArmController {
 
 
     }
-    public void updateArm(ArmState armState, double YAW_SERVO_NEEDED_ANGLE, double HOOD_SERVO_NEEDED_ANGLE, boolean BALL_SIZE){
+    public void updateArm(ArmState armState, double HOOD_SERVO_NEEDED_ANGLE){
         //switch case that takes
         switch (armState){
             case Intake:
@@ -106,8 +106,7 @@ public class ArmController {
             case Shooting:
                 //DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_OFF;
                 DC_MAIN_INTAKE_POWER = DC_MAIN_INTAKE_INTAKE;
-                if (BALL_SIZE) { DC_FLYWHEEL_POWER = DC_FLYWHEEL_BIG_BALL; }
-                else{ DC_FLYWHEEL_POWER = DC_FLYWHEEL_SMALL_BALL; }
+                DC_FLYWHEEL_POWER = DC_FLYWHEEL_SMALL_BALL;
                 HOOD_SERVO_ANGLE = HOOD_SERVO_NEEDED_ANGLE;
                 break;
 
