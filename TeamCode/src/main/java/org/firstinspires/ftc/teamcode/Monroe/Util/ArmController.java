@@ -5,119 +5,152 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.Range;
 
 public class ArmController {
 
-    public ArmController (HardwareMap hardwareMap){
-        this.hardwareMap = hardwareMap;
-    }
-    HardwareMap hardwareMap;
-
-
-
-    public enum ArmState { //States that the robot could be in for logic use
+    public enum ArmState {
         Intake,
         Outtake,
+        SpinUp,   // Spin flywheel without feeding a ball
         Shooting,
     }
-    ArmState armState;
 
-    //Motors
-    public DcMotorEx rollerDcMotor;
+    private final HardwareMap hardwareMap;
+    private ArmState armState = null;
+
+    // Hardware
     public DcMotorEx mainIntakeDcMotor;
     public DcMotorEx flywheelDcMotor;
+    private CRServo hoodServo;
+    private CRServo advancementServo;
 
-    Servo hoodServo;
-    CRServo advancementServo;
-    //Endregion
+    // ---- Tunables ----
+    public static final double MAX_FLYWHEEL_RPM = 6000.0;
+    public static final double MIN_FLYWHEEL_RPM = 0.0;
+    public static final double FLYWHEEL_RPM_STEP = 100.0;
+    public static double TICKS_PER_REV = 28.0; // Adjust if using a gearbox/different encoder
 
-    //Angles and powers
+    public static double DC_MAIN_INTAKE_INTAKE = 0.5;
+    public static double DC_MAIN_INTAKE_OUTTAKE = -0.5;
 
-    //DC Main Intake Powers
-    double DC_MAIN_INTAKE_POWER = 0;
-    double DC_MAIN_INTAKE_INTAKE = .5;
-    double DC_MAIN_INTAKE_OUTTAKE = -.5;
-    double DC_MAIN_INTAKE_OFF = 0;
-    //endregion
+    // public static double DC_FLYWHEEL_BIG_BALL = 1500; // Commented out: small ball only
+    public static double SMALL_BALL_DEFAULT_RPM = 6000.0;
+    public static double FLYWHEEL_READY_TOLERANCE = 50.0; // ticks/sec
 
-    //DC Roller Intake Powers
-    double DC_ROLLER_INTAKE_POWER = 0;
-    double DC_ROLLER_INTAKE_INTAKE = .5;
-    double DC_ROLLER_INTAKE_OUTTAKE = -.5;
-    double DC_ROLLER_INTAKE_OFF = 0;
-    //endregion
+    public static double ADVANCEMENT_SERVO_FEED = 1;
+    public static double ADVANCEMENT_SERVO_OUTTAKE = -1;
 
-    //DC Flywheel Powers
-    double DC_FLYWHEEL_POWER;
-    double DC_FLYWHEEL_OFF = 0;
-    double DC_FLYWHEEL_BIG_BALL = 1; //placeholder
-    double DC_FLYWHEEL_SMALL_BALL = 1; //placeholder
-    boolean BALL_SIZE;
+    public static double HOOD_SERVO_POWER;
 
+    private double smallBallTargetRpm = SMALL_BALL_DEFAULT_RPM;
 
-    //Advancement Servo Powers
-    double ADVANCEMENT_SERVO_POWER = 0;
-    public static double ADVANCEMENT_SERVO_INTAKE = 1;
-    double ADVANCEMENT_SERVO_OUTTAKE = -1;
-    double ADVANCEMENT_SERVO_OFF = 0;
-    //endregion
-    //Hood servo Angles
-    double HOOD_SERVO_ANGLE;
-    double HOOD_SERVO_NEEDED_ANGLE; //the Servo angle to from the needed shooting trajectory
+    public ArmController(HardwareMap hardwareMap) {
+        this.hardwareMap = hardwareMap;
+    }
 
-
-    public void init(HardwareMap hardwareMap){
-        //rollerDcMotor = hardwareMap.get(DcMotorEx.class, "roller");
+    public void init() {
         mainIntakeDcMotor = hardwareMap.get(DcMotorEx.class, "mainIntake");
         flywheelDcMotor = hardwareMap.get(DcMotorEx.class, "flywheel");
-
-        hoodServo = hardwareMap.get(Servo.class, "hood");
-
+        hoodServo = hardwareMap.get(CRServo.class, "hood");
         advancementServo = hardwareMap.get(CRServo.class, "advancementServo");
 
-        rollerDcMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         mainIntakeDcMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         flywheelDcMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        rollerDcMotor.setDirection(DcMotorSimple.Direction.FORWARD);//placeholder
-        mainIntakeDcMotor.setDirection(DcMotorSimple.Direction.FORWARD);//placeholder
-        flywheelDcMotor.setDirection(DcMotorSimple.Direction.FORWARD);//placeholder
-
-
-
-
+        mainIntakeDcMotor.setDirection(DcMotorSimple.Direction.REVERSE); // TODO placeholder
+        flywheelDcMotor.setDirection(DcMotorSimple.Direction.REVERSE);   // TODO placeholder
     }
-    public void updateArm(ArmState armState, double HOOD_SERVO_NEEDED_ANGLE){
-        //switch case that takes
-        switch (armState){
+
+    public void adjustSmallBallRpm(double deltaRpm) {
+        smallBallTargetRpm = Range.clip(smallBallTargetRpm + deltaRpm, MIN_FLYWHEEL_RPM, MAX_FLYWHEEL_RPM);
+    }
+
+    public void setSmallBallRpm(double rpm) {
+        smallBallTargetRpm = Range.clip(rpm, MIN_FLYWHEEL_RPM, MAX_FLYWHEEL_RPM);
+    }
+
+    public double getSmallBallTargetRpm() {
+        return smallBallTargetRpm;
+    }
+
+    public double getSmallBallActualRpm() {
+        return ticksPerSecToRpm(flywheelDcMotor.getVelocity());
+    }
+
+    public double rpmToTicksPerSec(double rpm) {
+        double clampedRpm = Range.clip(rpm, MIN_FLYWHEEL_RPM, MAX_FLYWHEEL_RPM);
+        return (clampedRpm / 60.0) * TICKS_PER_REV;
+    }
+
+    public double ticksPerSecToRpm(double ticksPerSec) {
+        return (ticksPerSec / TICKS_PER_REV) * 60.0;
+    }
+
+    public void updateArm(ArmState state, double hoodDirection) { //hood direction: 1 = stop; 2 = up; 3 = down
+        updateArm(state, hoodDirection, false);
+    }
+
+    /**
+     * @param state            what the arm should be doing
+     * @param hoodDirection    true if hood needs to move upwards
+     * @param bigBall          commented out (small ball only)
+     */
+    public void updateArm(ArmState state, double hoodDirection, boolean bigBall) {
+        armState = state;
+
+        double mainIntakePower = 0;
+        double flywheelVelocity = 0;
+        double advancementPower = 0;
+
+        double targetVelocity = rpmToTicksPerSec(smallBallTargetRpm);
+        // if (bigBall) { /* Big ball logic disabled */ }
+
+        switch (state) {
             case Intake:
-                //DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_INTAKE;
-                DC_MAIN_INTAKE_POWER = DC_MAIN_INTAKE_INTAKE;
-                DC_FLYWHEEL_POWER = DC_FLYWHEEL_OFF;
-                ADVANCEMENT_SERVO_POWER = ADVANCEMENT_SERVO_OFF;
+                mainIntakePower = DC_MAIN_INTAKE_INTAKE;
+                advancementPower = 0.0;
+                flywheelVelocity = 0.0;
                 break;
             case Outtake:
-                //DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_OUTTAKE;
-                DC_MAIN_INTAKE_POWER = DC_MAIN_INTAKE_OUTTAKE;
-                DC_FLYWHEEL_POWER = DC_FLYWHEEL_OFF;
-                ADVANCEMENT_SERVO_POWER = ADVANCEMENT_SERVO_OUTTAKE;
+                mainIntakePower = DC_MAIN_INTAKE_OUTTAKE;
+                advancementPower = ADVANCEMENT_SERVO_OUTTAKE;
+                flywheelVelocity = 0.0;
+                break;
+            case SpinUp:
+                // Keep the intake running and bring the flywheel to speed, but do not feed yet.
+                mainIntakePower = DC_MAIN_INTAKE_INTAKE;
+                advancementPower = 0.0;
+                flywheelVelocity = targetVelocity;
                 break;
             case Shooting:
-                //DC_ROLLER_INTAKE_POWER = DC_ROLLER_INTAKE_OFF;
-                DC_MAIN_INTAKE_POWER = DC_MAIN_INTAKE_INTAKE;
-                DC_FLYWHEEL_POWER = DC_FLYWHEEL_SMALL_BALL;
-                HOOD_SERVO_ANGLE = HOOD_SERVO_NEEDED_ANGLE;
+                mainIntakePower = DC_MAIN_INTAKE_INTAKE;
+                flywheelVelocity = targetVelocity;
+                if (isFlywheelAtSpeed(flywheelVelocity)) {
+                    advancementPower = ADVANCEMENT_SERVO_FEED;
+                }
                 break;
-
         }
-        //setting powers from switch case
-        rollerDcMotor.setVelocity(DC_ROLLER_INTAKE_POWER);
-        mainIntakeDcMotor.setVelocity(DC_MAIN_INTAKE_POWER);
-        flywheelDcMotor.setVelocity(DC_FLYWHEEL_POWER);
+        if (hoodDirection == 2)  HOOD_SERVO_POWER = 0.1;
+        if (hoodDirection == 3)  HOOD_SERVO_POWER = -0.1;
+        else                     HOOD_SERVO_POWER = 0;
+        mainIntakeDcMotor.setPower(mainIntakePower);
+        flywheelDcMotor.setVelocity(flywheelVelocity);
+        hoodServo.setPower(HOOD_SERVO_POWER);
+        advancementServo.setPower(advancementPower);
+    }
 
-        advancementServo.setPower(ADVANCEMENT_SERVO_POWER);
+    public boolean isFlywheelAtSpeed(double targetVelocity) {
+        return Math.abs(flywheelDcMotor.getVelocity() - targetVelocity) <= FLYWHEEL_READY_TOLERANCE;
+    }
 
-        hoodServo.setPosition(HOOD_SERVO_ANGLE);
+    public ArmState getState() {
+        return armState;
+    }
+
+    public void stop() {
+        mainIntakeDcMotor.setPower(0);
+        flywheelDcMotor.setVelocity(0);
+        //advancementServo.setPower(0);
     }
 }
