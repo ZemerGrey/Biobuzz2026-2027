@@ -57,8 +57,8 @@ public class Drive extends OpMode {
         if (rightTrigger && !lastRightTrigger)         armState = toggle(armState, ArmState.Shooting);
 
         // if (gamepad1.a && !lastA) bigBall = !bigBall; // Commented out: small ball only
-        if (gamepad1.dpad_up && !lastDpadUp) hoodDirection = 2;
-        else if (gamepad1.dpad_down && !lastDpadDown) hoodDirection = 3;
+        if (gamepad1.dpad_up) hoodDirection = 2;
+        else if (gamepad1.dpad_down) hoodDirection = 3;
         else hoodDirection = 1;
 
         if (gamepad1.dpad_left && !lastDpadLeft) {
@@ -79,16 +79,20 @@ public class Drive extends OpMode {
         lastDpadRight = gamepad1.dpad_right;
 
         if (armState != null) {
-            armController.updateArm(armState, hoodDirection, false);
+            armController.updateArm(armState, false);
         } else {
             armController.stop();
         }
+
+        armController.hoodUpdate(hoodDirection);
 
         telemetry.addData("Arm state", armState == null ? "OFF" : armState);
         telemetry.addData("Ball size", "small (big ball disabled)");
         telemetry.addData("Target RPM", "%.0f", armController.getSmallBallTargetRpm());
         telemetry.addData("Actual RPM", "%.0f", armController.getSmallBallActualRpm());
         //telemetry.addData("Flywheel velocity", armController.flywheelDcMotor.getVelocity());
+        telemetry.addData("hood direction", hoodDirection);
+        telemetry.addData("hood speed", armController.hoodServoPower);
         telemetry.update();
     }
 

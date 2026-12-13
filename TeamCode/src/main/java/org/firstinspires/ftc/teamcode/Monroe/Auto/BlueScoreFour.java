@@ -14,8 +14,8 @@ import org.firstinspires.ftc.teamcode.Monroe.Util.ArmController;
 import org.firstinspires.ftc.teamcode.Monroe.Util.ArmController.ArmState;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = "Red Auto", group = "Monroe")
-public class RedInstaPark extends OpMode {
+@Autonomous(name = "Blue Auto", group = "Monroe")
+public class BlueScoreFour extends OpMode {
     private Follower follower;
     private ArmController armController;
     private final PoseFactory p = PoseFactory.degrees();
@@ -29,24 +29,25 @@ public class RedInstaPark extends OpMode {
     private final Pose frontRedShoot = p.of(58, 107, 270);
     private final Pose backBlueShoot = p.of(83, 35, 90);
     private final Pose frontBlueShoot = p.of(84, 106, 270);
-    private final Pose parkBlue = p.of(141, 36, 180);
+
+    private final Pose startBackBlue = p.of(89, 18, 90);
+    private final Pose parkBlueClear = p.of(89, 30, 90); // Waypoint to clear the center area
+    private final Pose parkBlue = p.of(132, 32, 90);
     private final Pose parkRed = p.of(18, 120, 180);
-    private final Pose parkRedClear = p.of(20, 24, 90); // Waypoint to clear the center area
     private final Pose startBackRed = p.of(65, 18, 90);
     private final Pose startFrontRed = p.of(60, 132, 270);
-    private final Pose startBackBlue = p.of(85, 8, 90);
     private final Pose startFrontBlue = p.of(85, 132, 270);
 
-    // Paths (defined right here in RedAuto)
+    // Paths
     private Path parkLeg1;
     private Path parkLeg2;
 
     private Path buildParkLeg1() {
-        return line(startBackRed, parkRedClear).linear(startBackRed.heading(), parkRedClear.heading());
+        return line(startBackBlue, parkBlueClear).linear(startBackBlue.heading(), parkBlueClear.heading());
     }
 
     private Path buildParkLeg2() {
-        return line(parkRedClear, parkRed).linear(parkRedClear.heading(), parkRed.heading());
+        return line(parkBlueClear, parkBlue).linear(parkBlueClear.heading(), parkBlue.heading());
     }
 
     private final ElapsedTime stateTimer = new ElapsedTime();
@@ -55,7 +56,7 @@ public class RedInstaPark extends OpMode {
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
-        follower.setPose(startBackRed);
+        follower.setPose(startBackBlue);
 
         parkLeg1 = buildParkLeg1();
         parkLeg2 = buildParkLeg2();
@@ -76,7 +77,7 @@ public class RedInstaPark extends OpMode {
 
         switch (pathState) {
             case 1: // SpinUp for 3 seconds
-                armController.updateArm(ArmState.SpinUp, 1, false);
+                armController.updateArm(ArmState.SpinUp, false);
                 if (stateTimer.seconds() >= SPINUP_SECONDS) {
                     stateTimer.reset();
                     pathState = 2;
@@ -84,7 +85,7 @@ public class RedInstaPark extends OpMode {
                 break;
 
             case 2: // Shooting for 8 seconds
-                armController.updateArm(ArmState.Shooting, 1, false);
+                armController.updateArm(ArmState.Shooting, false);
                 if (stateTimer.seconds() >= SHOOTING_SECONDS) {
                     armController.stop();
                     follower.follow(parkLeg1);

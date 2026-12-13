@@ -23,7 +23,7 @@ public class ArmController {
     public DcMotorEx mainIntakeDcMotor;
     public DcMotorEx flywheelDcMotor;
     private CRServo hoodServo;
-    private CRServo advancementServo;
+    //private CRServo advancementServo;
 
     // ---- Tunables ----
     public static final double MAX_FLYWHEEL_RPM = 6000.0;
@@ -31,17 +31,17 @@ public class ArmController {
     public static final double FLYWHEEL_RPM_STEP = 100.0;
     public static double TICKS_PER_REV = 28.0; // Adjust if using a gearbox/different encoder
 
-    public static double DC_MAIN_INTAKE_INTAKE = 0.5;
+    public static double DC_MAIN_INTAKE_INTAKE = 0.8;
     public static double DC_MAIN_INTAKE_OUTTAKE = -0.5;
 
     // public static double DC_FLYWHEEL_BIG_BALL = 1500; // Commented out: small ball only
-    public static double SMALL_BALL_DEFAULT_RPM = 6000.0;
+    public static double SMALL_BALL_DEFAULT_RPM = 3800.0;
     public static double FLYWHEEL_READY_TOLERANCE = 50.0; // ticks/sec
 
     public static double ADVANCEMENT_SERVO_FEED = 1;
     public static double ADVANCEMENT_SERVO_OUTTAKE = -1;
 
-    public static double HOOD_SERVO_POWER;
+    public static double hoodServoPower;
 
     private double smallBallTargetRpm = SMALL_BALL_DEFAULT_RPM;
 
@@ -53,7 +53,7 @@ public class ArmController {
         mainIntakeDcMotor = hardwareMap.get(DcMotorEx.class, "mainIntake");
         flywheelDcMotor = hardwareMap.get(DcMotorEx.class, "flywheel");
         hoodServo = hardwareMap.get(CRServo.class, "hood");
-        advancementServo = hardwareMap.get(CRServo.class, "advancementServo");
+        //advancementServo = hardwareMap.get(CRServo.class, "advancementServo");
 
         mainIntakeDcMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         flywheelDcMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -87,16 +87,15 @@ public class ArmController {
         return (ticksPerSec / TICKS_PER_REV) * 60.0;
     }
 
-    public void updateArm(ArmState state, double hoodDirection) { //hood direction: 1 = stop; 2 = up; 3 = down
-        updateArm(state, hoodDirection, false);
+    public void updateArm(ArmState state) { //hood direction: 1 = stop; 2 = up; 3 = down
+        updateArm(state, false);
     }
 
     /**
      * @param state            what the arm should be doing
-     * @param hoodDirection    true if hood needs to move upwards
      * @param bigBall          commented out (small ball only)
      */
-    public void updateArm(ArmState state, double hoodDirection, boolean bigBall) {
+    public void updateArm(ArmState state, boolean bigBall) {
         armState = state;
 
         double mainIntakePower = 0;
@@ -115,7 +114,7 @@ public class ArmController {
             case Outtake:
                 mainIntakePower = DC_MAIN_INTAKE_OUTTAKE;
                 advancementPower = ADVANCEMENT_SERVO_OUTTAKE;
-                flywheelVelocity = 0.0;
+                flywheelVelocity = rpmToTicksPerSec(-120);
                 break;
             case SpinUp:
                 // Keep the intake running and bring the flywheel to speed, but do not feed yet.
@@ -124,20 +123,17 @@ public class ArmController {
                 flywheelVelocity = targetVelocity;
                 break;
             case Shooting:
-                mainIntakePower = DC_MAIN_INTAKE_INTAKE;
+                mainIntakePower = 1;
                 flywheelVelocity = targetVelocity;
                 if (isFlywheelAtSpeed(flywheelVelocity)) {
                     advancementPower = ADVANCEMENT_SERVO_FEED;
                 }
                 break;
         }
-        if (hoodDirection == 2)  HOOD_SERVO_POWER = 0.1;
-        if (hoodDirection == 3)  HOOD_SERVO_POWER = -0.1;
-        else                     HOOD_SERVO_POWER = 0;
         mainIntakeDcMotor.setPower(mainIntakePower);
         flywheelDcMotor.setVelocity(flywheelVelocity);
-        hoodServo.setPower(HOOD_SERVO_POWER);
-        advancementServo.setPower(advancementPower);
+        hoodServo.setPower(hoodServoPower);
+        //advancementServo.setPower(advancementPower);
     }
 
     public boolean isFlywheelAtSpeed(double targetVelocity) {
@@ -152,5 +148,17 @@ public class ArmController {
         mainIntakeDcMotor.setPower(0);
         flywheelDcMotor.setVelocity(0);
         //advancementServo.setPower(0);
+    }
+    public void hoodUpdate(double hoodDirection){
+        if (hoodDirection == 2)  {
+            hoodServoPower = 0.05;
+        }
+        else if (hoodDirection == 3)  {
+            hoodServoPower = -0.05;
+        }
+        else {
+            hoodServoPower = 0;
+        }
+        hoodServo.setPower(hoodServoPower);
     }
 }
